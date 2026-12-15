@@ -8,6 +8,8 @@ The server needs:
 - the base DN dc=ezctest,dc=ez,dc=no with cn=admin,dc=ezctest,dc=ez,dc=no,
   password wee123 (for example osixia/openldap with LDAP_DOMAIN=ezctest.ez.no
   and LDAP_ADMIN_PASSWORD=wee123)
+- cn=admin as an entry the tests can find by searching (admin.ldif, if the
+  server has it only as the root DN, as osixia/openldap 1.5 does)
 - the access rules of acl.ldif (anonymous search, anonymous bind by password)
 - the entries of fixtures.ldif
 - StartTLS; set LDAPTLS_REQCERT=never for the tests if its certificate is

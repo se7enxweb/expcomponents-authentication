@@ -124,6 +124,10 @@ jobs:
           done
           sleep 3
           docker exec -i ${{ job.services.ldap.id }} ldapmodify -Y EXTERNAL -H ldapi:/// < tests/filters/ldap/data/acl.ldif
+          # The tests find cn=admin by searching; add it as an entry if the image has it only as the root DN.
+          if ! ldapsearch -x -LLL -H ldap://localhost -b dc=ezctest,dc=ez,dc=no '(cn=admin)' dn | grep -q '^dn'; then
+            ldapadd -x -H ldap://localhost -D cn=admin,dc=ezctest,dc=ez,dc=no -w wee123 -f tests/filters/ldap/data/admin.ldif
+          fi
           ldapadd -x -H ldap://localhost -D cn=admin,dc=ezctest,dc=ez,dc=no -w wee123 -f tests/filters/ldap/data/fixtures.ldif
           # Anonymous search must see the six users and cn=admin.
           count=$(ldapsearch -x -LLL -H ldap://localhost -b dc=ezctest,dc=ez,dc=no '(|(uid=*)(cn=admin))' dn | grep -c '^dn')

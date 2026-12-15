@@ -43,7 +43,8 @@ class ezcAuthenticationLdapTest extends ezcAuthenticationTest
      * - AUTHENTICATION_LDAP_BASE: base DN, default dc=ezctest,dc=ez,dc=no.
      *
      * The server must hold the entries of data/fixtures.ldif (written for the
-     * default base DN), cn=admin under the base DN with the password wee123,
+     * default base DN), cn=admin under the base DN with the password wee123
+     * as an entry a search finds (data/admin.ldif),
      * allow anonymous search, and offer StartTLS. Nothing may answer plain
      * LDAP on port 636 of the host. The CI workflow sets this up; see
      * .github/workflows/tests.yml.

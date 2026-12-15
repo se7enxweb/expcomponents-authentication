@@ -43,6 +43,12 @@ The component runs on PHP 8.6. What was checked:
 - `php -l` of every file in `src/` and `tests/` on PHP 7.4 (the oldest
   version the suite runs on), 8.0 and 8.6.
 - The workflow in `.github/workflows` runs the suite on PHP 7.4 to 8.6.
+- The workflow also runs the suite against an OpenLDAP server (job "LDAP",
+  PHP 8.0 and 8.6) loaded with `tests/filters/ldap/data/fixtures.ldif`, and
+  fails if any LDAP filter test is skipped there. Locally the LDAP tests run
+  when `AUTHENTICATION_LDAP_HOST` (and if needed `AUTHENTICATION_LDAP_PORT`,
+  `AUTHENTICATION_LDAP_BASE`) names such a server, see
+  `tests/filters/ldap/data/install_ldap.txt`; without it they are skipped.
 
 The repository configures no static analysis (PHPStan, PHPCompatibility).
 
@@ -62,13 +68,15 @@ PHP 8.5 and 8.6 changes relevant to this component:
 
 Where problems could still come up:
 
-- The LDAP filter is not exercised: its 31 tests need an LDAP server
-  and are skipped. Behaviour of the ldap extension on 8.6 is untested here.
+- The LDAP filter is tested against OpenLDAP only (with plain, `{CRYPT}`,
+  `{SHA}` and `{MD5}` passwords and StartTLS), not against Active Directory
+  or other directory servers.
 - The OpenID tests are marked incomplete upstream (75 skipped through the
-  test's own setup); the OpenID filter is linted but hardly executed.
-- Four tests that expect unreadable or unwritable files fail when the
-  suite runs as root (root can read and write them anyway); they fail the
-  same way on PHP 8.5 and are not an 8.6 issue.
+  test's own setup) and the OpenID and TypeKey tests that would talk to
+  real providers need the internet; the OpenID filter is linted but hardly
+  executed.
+- Four tests that expect unreadable or unwritable files are skipped when
+  the suite runs as root, because root can read and write them anyway.
 - Code paths without tests and the dependency
   `se7enxweb/expcomponents-base`.
 

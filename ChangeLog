@@ -1,3 +1,26 @@
+1.4.5 - Tuesday 15 December 2026
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+- Added: The tests workflow runs the suite against an OpenLDAP server (job
+  "LDAP", PHP 8.0 and 8.6) with the test entries of the new
+  tests/filters/ldap/data/fixtures.ldif, and fails if an LDAP filter test is
+  skipped there. The 31 LDAP filter tests ran nowhere before.
+- Updated: The LDAP filter tests take their server from
+  AUTHENTICATION_LDAP_HOST, AUTHENTICATION_LDAP_PORT and
+  AUTHENTICATION_LDAP_BASE and are skipped when no host is set, instead of
+  trying the retired upstream test server. A server that is set but cannot
+  be reached fails the tests.
+- Fixed: LDAP filter tests that could not pass against a current server:
+  the two mock tests used getMock(), which PHPUnit 9 no longer has, and the
+  "Can't contact LDAP server" tests expected code 81 where OpenLDAP 2.4 and
+  later report -1. Nothing in the component needed to change.
+- Fixed: The session tests set the request time before each test and start
+  with an empty session; a suite run that took longer than a few seconds
+  made five of them fail.
+- Updated: The four tests that expect unreadable or unwritable files are
+  skipped when the suite runs as root, with a message saying why.
+
+
 1.4.4 - Tuesday 15 December 2026
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 

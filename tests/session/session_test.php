@@ -44,6 +44,18 @@ class ezcAuthenticationSessionTest extends ezcAuthenticationTest
         return new PHPUnit\Framework\TestSuite( "ezcAuthenticationSessionTest" );
     }
 
+    public function setUp() : void
+    {
+        // The session compares the stored timestamps with the request time.
+        // The whole suite is one request, so without this the request time is
+        // the start of the run, and a run that took longer than the few
+        // seconds these tests allow would see every session as fresh.
+        $_SERVER['REQUEST_TIME'] = time();
+        // Start every test with an empty session, not with the timestamps
+        // the previous test left behind.
+        $_SESSION = array();
+    }
+
     public function testSessionRunEmpty()
     {
         $_SESSION[self::$timestampKey] = time();

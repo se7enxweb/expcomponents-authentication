@@ -34,6 +34,21 @@
 abstract class ezcAuthenticationTest extends ezcTestCase
 {
     /**
+     * Skips the current test when the suite runs as root.
+     *
+     * Root can read and write a file or directory whatever its permissions,
+     * so a test that removes them and expects a permission error cannot
+     * pass as root.
+     */
+    protected function skipIfRunningAsRoot()
+    {
+        if ( function_exists( 'posix_geteuid' ) && posix_geteuid() === 0 )
+        {
+            $this->markTestSkipped( 'Running as root: file permissions are not enforced for root.' );
+        }
+    }
+
+    /**
      * Tests assigning an invalid value to a property.
      *
      * Expects that an ezcBaseValueException is raised by the invalid value.
@@ -145,6 +160,8 @@ abstract class ezcAuthenticationTest extends ezcTestCase
      */
     protected function unreadableFileTest( $properties, $property, $value )
     {
+        $this->skipIfRunningAsRoot();
+
         $tempDir = $this->createTempDir( get_class( $this ) );
         $path = $tempDir . DIRECTORY_SEPARATOR . $value;
         $fh = fopen( $path, "wb" );
@@ -180,6 +197,8 @@ abstract class ezcAuthenticationTest extends ezcTestCase
      */
     protected function unwritableFileTest( $properties, $property, $value )
     {
+        $this->skipIfRunningAsRoot();
+
         $tempDir = $this->createTempDir( get_class( $this ) );
         $path = $tempDir . DIRECTORY_SEPARATOR . $value;
         $fh = fopen( $path, "wb" );
@@ -238,6 +257,8 @@ abstract class ezcAuthenticationTest extends ezcTestCase
      */
     protected function unreadableDirTest( $properties, $property, $value )
     {
+        $this->skipIfRunningAsRoot();
+
         $tempDir = $this->createTempDir( get_class( $this ) );
         $path = $tempDir . DIRECTORY_SEPARATOR . $value;
         mkdir( $path );
@@ -273,6 +294,8 @@ abstract class ezcAuthenticationTest extends ezcTestCase
      */
     protected function unwritableDirTest( $properties, $property, $value )
     {
+        $this->skipIfRunningAsRoot();
+
         $tempDir = $this->createTempDir( get_class( $this ) );
         $path = $tempDir . DIRECTORY_SEPARATOR . $value;
         mkdir( $path );

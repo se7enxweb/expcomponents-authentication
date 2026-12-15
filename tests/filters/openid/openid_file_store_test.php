@@ -86,6 +86,8 @@ class ezcAuthenticationOpenidFileStoreTest extends ezcAuthenticationTest
 
     public function testOpenidFileStoreStoreNonceUnwritable()
     {
+        $this->skipIfRunningAsRoot();
+
         $path = $this->path;
         $store = new ezcAuthenticationOpenidFileStore( $path );
 
@@ -177,6 +179,8 @@ class ezcAuthenticationOpenidFileStoreTest extends ezcAuthenticationTest
 
     public function testOpenidFileStoreHelperStoreAssociationUnwritable()
     {
+        $this->skipIfRunningAsRoot();
+
         $path = $this->path;
         $store = new ezcAuthenticationOpenidFileStoreHelper( $path );
 

@@ -169,5 +169,5 @@ jobs:
 
       - name: Run the LDAP tests and require that none was skipped
         run: |
-          vendor/bin/phpunit --log-junit ldap-junit.xml tests/filters/ldap/ldap_test.php
+          vendor/bin/phpunit --log-junit ldap-junit.xml --filter "^ezcAuthenticationLdapTest::"
           php -r '$x = simplexml_load_file("ldap-junit.xml"); $s = $x->testsuite; echo "tests: {$s["tests"]}, skipped: {$s["skipped"]}\n"; exit( (int) $s["skipped"] === 0 && (int) $s["tests"] > 0 ? 0 : 1 );'

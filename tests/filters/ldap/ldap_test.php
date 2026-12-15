@@ -34,7 +34,21 @@ include_once( 'tests/test.php' );
  */
 class ezcAuthenticationLdapTest extends ezcAuthenticationTest
 {
-    public static $host = 'ezctest.ez.no';
+    /**
+     * The LDAP server comes from the environment:
+     *
+     * - AUTHENTICATION_LDAP_HOST: host name of the server; the tests are
+     *   skipped when it is not set.
+     * - AUTHENTICATION_LDAP_PORT: port of the server, default 389.
+     * - AUTHENTICATION_LDAP_BASE: base DN, default dc=ezctest,dc=ez,dc=no.
+     *
+     * The server must hold the entries of data/fixtures.ldif (written for the
+     * default base DN), cn=admin under the base DN with the password wee123,
+     * allow anonymous search, and offer StartTLS. Nothing may answer plain
+     * LDAP on port 636 of the host. The CI workflow sets this up; see
+     * .github/workflows/tests.yml.
+     */
+    public static $host = 'localhost';
     public static $format = 'uid=%id%';
     public static $base = 'dc=ezctest,dc=ez,dc=no';
     public static $port = 389;
@@ -46,11 +60,31 @@ class ezcAuthenticationLdapTest extends ezcAuthenticationTest
         return new PHPUnit\Framework\TestSuite( "ezcAuthenticationLdapTest" );
     }
 
+    public static function setUpBeforeClass() : void
+    {
+        if ( getenv( 'AUTHENTICATION_LDAP_HOST' ) )
+        {
+            self::$host = getenv( 'AUTHENTICATION_LDAP_HOST' );
+        }
+        if ( getenv( 'AUTHENTICATION_LDAP_PORT' ) )
+        {
+            self::$port = (int) getenv( 'AUTHENTICATION_LDAP_PORT' );
+        }
+        if ( getenv( 'AUTHENTICATION_LDAP_BASE' ) )
+        {
+            self::$base = getenv( 'AUTHENTICATION_LDAP_BASE' );
+        }
+    }
+
     public function setUp() : void
     {
         if ( !ezcBaseFeatures::hasExtensionSupport( 'ldap' ) )
         {
             $this->markTestSkipped( "PHP must be compiled with --with-ldap." );
+        }
+        if ( !getenv( 'AUTHENTICATION_LDAP_HOST' ) )
+        {
+            $this->markTestSkipped( 'No LDAP server: set AUTHENTICATION_LDAP_HOST (and AUTHENTICATION_LDAP_PORT, AUTHENTICATION_LDAP_BASE if needed) to a server with the entries of tests/filters/ldap/data/fixtures.ldif.' );
         }
         try
         {
@@ -62,8 +96,19 @@ class ezcAuthenticationLdapTest extends ezcAuthenticationTest
         }
         catch ( ezcAuthenticationLdapException $e )
         {
-            // this will be changed later when we will have a test server with LDAP
-            $this->markTestSkipped( "Cannot connect to LDAP. Probably you didn't setup the LDAP enviroment: " . $e->getMessage() );
+            // A server was configured, so not reaching it is an error, not a reason to skip.
+            $this->fail( "Cannot connect to the LDAP server set in AUTHENTICATION_LDAP_HOST: " . $e->getMessage() );
+        }
+    }
+
+    /**
+     * Skips a test that relies on the default LDAP port.
+     */
+    private function requireDefaultPort()
+    {
+        if ( self::$port !== 389 )
+        {
+            $this->markTestSkipped( 'The LDAP server is not on the default port 389.' );
         }
     }
 
@@ -100,7 +145,7 @@ class ezcAuthenticationLdapTest extends ezcAuthenticationTest
         }
         catch ( ezcAuthenticationLdapException $e )
         {
-            $this->assertEquals( "Could not connect to host 'ldap://unknown_host:" . self::$port . "': Can't contact LDAP server (code: 81)", $e->getMessage() );
+            $this->assertCannotContact( "Could not connect to host 'ldap://unknown_host:" . self::$port . "'", $e->getMessage() );
         }
     }
 
@@ -117,8 +162,19 @@ class ezcAuthenticationLdapTest extends ezcAuthenticationTest
         }
         catch ( ezcAuthenticationLdapException $e )
         {
-            $this->assertEquals( "Could not connect to host 'ldap://" . self::$host . ':' . self::$portSSL . "': Can't contact LDAP server (code: 81)", $e->getMessage() );
+            $this->assertCannotContact( "Could not connect to host 'ldap://" . self::$host . ':' . self::$portSSL . "'", $e->getMessage() );
         }
+    }
+
+    /**
+     * Asserts that $message is $prefix followed by libldap's "server down" error.
+     *
+     * OpenLDAP 2.4 and later report it as -1 (LDAP_SERVER_DOWN), older
+     * client libraries as 81 (0x51).
+     */
+    private function assertCannotContact( $prefix, $message )
+    {
+        $this->assertMatchesRegularExpression( '/^' . preg_quote( $prefix, '/' ) . ": Can't contact LDAP server \\(code: (-1|81)\\)$/", $message );
     }
 
     public function testLdapPasswordNull()
@@ -132,6 +188,7 @@ class ezcAuthenticationLdapTest extends ezcAuthenticationTest
 
     public function testLdapDefaultPort()
     {
+        $this->requireDefaultPort();
         $credentials = new ezcAuthenticationPasswordCredentials( 'admin', 'wee123' );
         $ldap = new ezcAuthenticationLdapInfo( self::$host, self::$formatAdmin, self::$base );
         $authentication = new ezcAuthentication( $credentials );
@@ -150,6 +207,7 @@ class ezcAuthenticationLdapTest extends ezcAuthenticationTest
 
     public function testLdapUsernameFail()
     {
+        $this->requireDefaultPort();
         $credentials = new ezcAuthenticationPasswordCredentials( 'john', 'foobar' );
         $ldap = new ezcAuthenticationLdapInfo( self::$host, self::$format, self::$base );
         $authentication = new ezcAuthentication( $credentials );
@@ -251,7 +309,10 @@ class ezcAuthenticationLdapTest extends ezcAuthenticationTest
     {
         $credentials = new ezcAuthenticationPasswordCredentials( 'hans.mustermann', 'wrong password' );
         $ldap = new ezcAuthenticationLdapInfo( self::$host, self::$format, self::$base, self::$port );
-        $filter = $this->getMock( 'ezcAuthenticationLdapFilter', array( 'ldapConnect' ), array( $ldap ) );
+        $filter = $this->getMockBuilder( 'ezcAuthenticationLdapFilter' )
+                       ->setConstructorArgs( array( $ldap ) )
+                       ->onlyMethods( array( 'ldapConnect' ) )
+                       ->getMock();
         $filter->expects( $this->any() )
                ->method( 'ldapConnect' )
                ->will( $this->returnValue( false ) );
@@ -271,7 +332,10 @@ class ezcAuthenticationLdapTest extends ezcAuthenticationTest
     {
         $credentials = new ezcAuthenticationPasswordCredentials( 'hans.mustermann', 'wrong password' );
         $ldap = new ezcAuthenticationLdapInfo( self::$host, self::$format, self::$base, self::$port, ezcAuthenticationLdapFilter::PROTOCOL_TLS );
-        $filter = $this->getMock( 'ezcAuthenticationLdapFilter', array( 'ldapStartTls' ), array( $ldap ) );
+        $filter = $this->getMockBuilder( 'ezcAuthenticationLdapFilter' )
+                       ->setConstructorArgs( array( $ldap ) )
+                       ->onlyMethods( array( 'ldapStartTls' ) )
+                       ->getMock();
         $filter->expects( $this->any() )
                ->method( 'ldapStartTls' )
                ->will( $this->returnValue( false ) );
@@ -307,7 +371,7 @@ class ezcAuthenticationLdapTest extends ezcAuthenticationTest
     public function testLdapFetchExtraDataSubdirectory()
     {
         $base = self::$base;
-        self::$base = 'ou=Users,dc=ezctest,dc=ez,dc=no';
+        self::$base = 'ou=Users,' . $base;
         $credentials = new ezcAuthenticationPasswordCredentials( 'johnny.doe', '12345' );
         $ldap = new ezcAuthenticationLdapInfo( self::$host, self::$format, self::$base, self::$port );
         $authentication = new ezcAuthentication( $credentials );
@@ -374,7 +438,7 @@ class ezcAuthenticationLdapTest extends ezcAuthenticationTest
 
         $expected = array(
             'uid' => array( 'jan.modaal' ),
-            'dn' => 'uid=jan.modaal,dc=ezctest,dc=ez,dc=no'
+            'dn' => 'uid=jan.modaal,' . self::$base
         );
         $this->assertEquals( $expected, $filter->fetchData() );
     }
